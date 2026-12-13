@@ -11,3 +11,9 @@ These were automated builder tests. No human playtests were run.
 Difficulty here means the minimum number of width changes. The benchmark measures that property of the puzzles. How difficult players find them and whether they can finish the demo in two minutes are unknown.
 
 See [benchmark results](./bench/RESULTS.md) for the reproduction command and [per-width results](./bench/RESULTS_v1_v2.json) for all starts.
+
+## Re-check on the builder's Mac (Claude Code, 2026-12-13)
+
+The coding agents' sandbox could not start Chromium, so Claude Code re-ran the checks on the builder's Mac.
+
+`node --test test/*.mjs`: 17 tests, 17 passed, 0 failed, 0 skipped. `test/browser.py` (Python Playwright) was not run. Pages were served locally and also opened directly from the files (file://). At 1440 px and 360 px wide, Chromium reported no console errors and no horizontal overflow, and the main button worked in both widths. The button checked was **Rewrap**.

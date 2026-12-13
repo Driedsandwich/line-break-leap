@@ -1,0 +1,21 @@
+# Interface changes in v2
+
+The supplied screenshot review says “Click Rewrap text first” stayed visible after the rewrap and the movement buttons on a 360 px phone were “partly cut off.” The changes below follow the review’s “Top five fixes” in order.
+
+| Review request | What changed | Verification and status |
+| --- | --- | --- |
+| 1. Replace “Click Rewrap text first” with a movement cue after rewrapping | The first width change switches the hint to “Use the arrow buttons to walk and jump.” The status region includes the same cue on that first change. Restart restores the opening hint. | **Done.** The Node test exercises the first click, checks the hint and status text, moves right, and checks restart. |
+| 2. “Show the target width” on the Rewrap text button | The opening button reads “Rewrap text to 10 characters.” Its label follows the next width as the player resizes, including the return to 6 at the widest setting of level 1. | **Done.** The Node test checks the advertised width before the first click, after rewrapping, and after moving the margin. |
+| 3. “Make the walker larger and clearly distinguish it from the letter underneath” | A taller plum figure sits above the current glyph with clearance. The glyph remains readable, and there is no selection outline around it. | **Partial.** Node verifies that the glyph and figure remain separate and that the figure’s colors meet contrast thresholds. The browser test for the rendered size and gap could not run. |
+| 4. Put the phone movement buttons “fully into the first screen, ahead of the keyboard tips” | The 44 px movement buttons now sit next to the short cue, above the board. The keyboard tips follow the board. | **Partial.** Node verifies the order. The 360 × 640 browser test for visibility, touch, and horizontal overflow could not run. |
+| 5. “Put the live width next to the draggable margin” | The drag tab shows the live width, such as “7 ch,” and moves with the margin. The keyboard-operable margin slider exposes the value as “7 characters.” | **Partial.** Node verifies the display, accessible value, and margin position variable after dragging and pressing End. The corresponding browser geometry check could not run. |
+| Favicon | Both HTML entry points already supplied `<link rel="icon" href="data:,">`. Both retain it. | **Done.** Node verifies the inline favicon declaration in both entry points. Favicon requests in Chromium are unconfirmed. |
+| Product name | The game’s heading is the name source and supplies the document title. Documentation and the MCP information page use plain text. The existing API identifiers are preserved. | **Done.** The Node test substitutes the heading text and checks the resulting title. |
+
+## Test results
+
+- `node --test` reported **4 tests, 4 passed, 0 failed, 0 cancelled, 0 skipped, 0 todo, 0 suites**. In this sandbox the default runner reports each test file as one result. `NODE_OPTIONS=--test-isolation=none node --test` reported **17 tests, 17 passed, 0 failed, 0 cancelled, 0 skipped, 0 todo, 0 suites**.
+- The MCP integration test uses ordinary pipes where Bash is available on Linux because the original subprocess transport did not return a response in this sandbox. It still sends the same requests to the real MCP server and checks the responses and exit. The server file is byte-for-byte identical to the source.
+- The offline browser tests in `test/browser.py` require Python with Playwright and Chromium. Chromium terminated at startup with “shutdown: Operation not permitted.” The approval service returned “approval request failed” for the outside-sandbox run. **0 browser tests ran.** The tests cover the direct `file://` entry point and a simulated project subfolder using intercepted requests. Actual browser layout, keyboard and touch behavior, and GitHub Pages deployment are unconfirmed.
+- The Node tests check the inline module against its sources, keyboard and pointer handlers, text and control contrast, and reduced-motion playback timing. The game uses relative local assets and the existing cool gray and white surfaces. The runtime has no third-party libraries. Full browser accessibility is unconfirmed.
+- Directory comparisons verified `core/` and `bench/` byte for byte against the supplied copy.

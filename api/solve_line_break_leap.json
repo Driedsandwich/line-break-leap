@@ -1,0 +1,91 @@
+{
+  "name": "solve_line_break_leap",
+  "description": "Solve a Line Break Leap text platform level, minimizing width changes. Return a replayable path or report that the marked goal is unreachable.",
+  "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["level"],
+    "properties": {
+      "level": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["text", "startWord", "goalWord", "minWidth", "maxWidth"],
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "description": "Paragraph as plain text. Words are separated by whitespace."
+          },
+          "startWord": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Exact, case-sensitive token occurring once in text. Start on its first cell."
+          },
+          "goalWord": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Exact, case-sensitive token occurring once in text. Any of its cells wins."
+          },
+          "minWidth": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 120
+          },
+          "maxWidth": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 120,
+            "description": "Largest allowed width. Must be at least minWidth."
+          }
+        }
+      },
+      "initialWidth": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 120,
+        "description": "Width at the start word. Must be in the level's range and defaults to minWidth."
+      }
+    }
+  },
+  "outputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["solvable", "minWidthChanges", "path"],
+    "properties": {
+      "solvable": { "type": "boolean" },
+      "minWidthChanges": {
+        "type": ["integer", "null"],
+        "minimum": 0,
+        "description": "Minimum number of resize actions, or null if unsolvable."
+      },
+      "path": {
+        "type": "array",
+        "description": "Each step records the standing state after its action. Empty for an unsolvable level.",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["action", "width", "index"],
+          "properties": {
+            "action": { "enum": ["start", "left", "right", "jump", "width"] },
+            "width": { "type": "integer", "minimum": 1, "maximum": 120 },
+            "index": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Zero-based Unicode code-point index into the original paragraph."
+            }
+          }
+        }
+      }
+    },
+    "if": { "properties": { "solvable": { "const": true } } },
+    "then": {
+      "properties": { "minWidthChanges": { "type": "integer" }, "path": { "minItems": 1 } }
+    },
+    "else": {
+      "properties": { "minWidthChanges": { "type": "null" }, "path": { "maxItems": 0 } }
+    }
+  }
+}

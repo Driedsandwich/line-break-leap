@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A text platformer. Change the margin, rewrap the paragraph, and walk to the goal word.">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./styles.css">
+  <title>Text platformer</title>
+</head>
+<body>
+  <main class="shell">
+    <header class="hero">
+      <h1 id="app-name">Line Break Leap</h1>
+      <p class="tagline">Reflow text. Find a path.</p>
+      <p class="privacy">Runs entirely in your browser. Nothing is uploaded or sent.</p>
+    </header>
+
+    <section id="game" class="game" aria-label="Game">
+      <noscript><p class="noscript">Enable JavaScript to play.</p></noscript>
+      <div class="controls">
+        <div class="level-info">
+          <p id="level" class="level-label">Level 1 of 3</p>
+          <h2 id="level-name">The ink trail</h2>
+          <p class="goal-label" aria-hidden="true">Goal <strong id="goal-word">Seal</strong></p>
+          <p id="goal" class="sr-only">Goal word Seal</p>
+        </div>
+        <div class="width-control">
+          <div class="width-label">
+            <label for="width">Column width</label>
+          </div>
+          <input id="width" type="range" min="6" max="10" value="6" step="1" aria-describedby="instructions">
+          <div class="range-bounds" aria-hidden="true">
+            <span id="min-width">6</span>
+            <span id="max-width">10</span>
+          </div>
+        </div>
+        <div class="quick-start">
+          <button type="button" class="primary" id="rewrap">Rewrap text to <span id="rewrap-target">10</span> characters</button>
+          <div class="walk-controls" role="group" aria-label="Move the walker">
+            <button type="button" id="left" aria-label="Walk left">←</button>
+            <button type="button" id="jump" aria-label="Jump">↑</button>
+            <button type="button" id="right" aria-label="Walk right">→</button>
+          </div>
+          <p id="play-cue">Rewrap the text to change the path.</p>
+        </div>
+      </div>
+
+      <div class="field">
+        <div id="grid" class="grid">
+          <div id="ruler" class="ruler" aria-hidden="true"></div>
+          <div class="margin-grid" aria-hidden="true"></div>
+          <ol id="board" class="board" aria-hidden="true"></ol>
+          <div class="margin">
+            <div id="margin-handle" class="margin-handle" tabindex="0" role="slider"
+              aria-label="Drag margin to change column width" aria-orientation="horizontal"
+              aria-valuemin="6" aria-valuemax="10" aria-valuenow="6" aria-describedby="instructions">
+              <span class="margin-tab" aria-hidden="true">
+                <span class="margin-arrow">↔</span>
+                <output id="width-value" for="width" role="presentation" aria-live="off">6</output> ch
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="game-footer">
+        <p id="instructions" class="instructions">
+          Drag the margin or press <kbd>[</kbd> <kbd>]</kbd> to rewrap.
+          Walk with <kbd>←</kbd> <kbd>→</kbd> and jump with <kbd>↑</kbd>.
+        </p>
+        <p class="count">Width changes <strong id="change-count">0</strong></p>
+        <div class="game-actions">
+          <button type="button" id="restart">Restart level</button>
+          <button type="button" id="solution">Show a solution</button>
+        </div>
+        <p id="status" class="status" role="status" aria-live="polite" aria-atomic="true">Row 1, column 1, width 6.</p>
+      </div>
+      <details class="text-view">
+        <summary>Read the platforms as text</summary>
+        <ol id="platforms"></ol>
+      </details>
+    </section>
+
+    <div class="documentation">
+      <section aria-labelledby="mechanics-heading">
+        <h2 id="mechanics-heading">How it works</h2>
+        <div>
+          <p>Each line of the paragraph is a platform. Walk off its right edge to drop onto the first line below that can catch you, or jump up one line. Changing the width rearranges the lines while your walker stays with the same character. Land on any letter of the highlighted goal word to clear the level.</p>
+        </div>
+      </section>
+
+      <section aria-labelledby="testing-heading">
+        <h2 id="testing-heading">How testing shaped it</h2>
+        <div>
+          <table>
+            <caption class="sr-only">Benchmark from each level’s default starting width</caption>
+            <thead>
+              <tr><th scope="col">Level set</th><th scope="col">Unsolvable</th><th scope="col">Trivial (0 or 1 change)</th><th scope="col">Mean minimum changes</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">v1</th><td>0</td><td>1</td><td>2</td></tr>
+              <tr><th scope="row">v2</th><td>0</td><td>0</td><td>3</td></tr>
+            </tbody>
+          </table>
+          <p><strong>v1.</strong> The first set used three draft paragraphs, and the solver found that one needed only one width change from its default start.</p>
+          <p><strong>v2.</strong> Rewriting the paragraphs and adjusting their width ranges raised the default minimums to 2, 3, and 4 in level order.</p>
+          <p>These figures come from automated tests run by the builder. No user studies contributed to them. <a href="./TESTING.md">Read TESTING.md</a>.</p>
+        </div>
+      </section>
+
+      <section aria-labelledby="agents-heading">
+        <h2 id="agents-heading">For AI agents</h2>
+        <ul class="resource-list">
+          <li>Read the tool description, example input, and result format in <a href="./llms.txt">llms.txt</a>.</li>
+          <li>Validate solve requests and results with the <a href="./api/solve_line_break_leap.json">API JSON Schema</a>.</li>
+          <li>Find the local stdio server and launch command in the <a href="./mcp/index.html">MCP folder</a>.</li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="prior-heading">
+        <h2 id="prior-heading">Prior work</h2>
+        <ul class="resource-list">
+          <li>The closest comparison for reflow is Overset, where text wraps around rocks and a sword, while this game lets the player set the width and walk the resulting lines. <a href="https://ar9av.in/builds/overset/">Overset</a></li>
+          <li>Lost Words lets players rearrange diary words into platforms, while this game rearranges whole lines through a width change. <a href="https://store.steampowered.com/app/599610/Lost_Words_Beyond_the_Page/">Lost Words: Beyond the Page</a></li>
+          <li>Tipografia lets players cut and paste individual letters as footholds, while this game keeps the paragraph in order and changes where lines break. <a href="https://aoeop.itch.io/tipografia">Tipografia</a></li>
+          <li>windowframe lets players pull the window edges to shape their route, while this game’s edge controls the width of a paragraph. <a href="https://managore.itch.io/windowframe">windowframe</a></li>
+          <li>Fugazi’s <cite>Line Break Leap</cite> EP shares the title with this text platformer. <a href="https://dischord.com/release/035/line-break-leap">Dischord Records</a></li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="credits-heading">
+        <h2 id="credits-heading">Credits</h2>
+        <div>
+          <p>Built by a solo student entrant. AI coding agents (OpenAI Codex) wrote the code and screen mock-ups under the entrant's direction. Claude Code (Anthropic) coordinated the agents, re-ran and reviewed the tests and screenshots, and recorded the demo video.</p>
+          <p>The browser game uses system fonts and bundles no third-party libraries or assets. The MCP server uses the Node.js standard library. Node.js core uses MIT, and its distribution includes additional notices. <a href="https://github.com/nodejs/node/blob/main/LICENSE">Node.js licence</a></p>
+        </div>
+      </section>
+    </div>
+
+    <footer class="site-footer">
+      <a href="./LICENSE">MIT licence</a>
+    </footer>
+  </main>
+  <!-- Standalone browser module. Its sources are checked by test/site.test.mjs. -->
+  <script type="module" id="site-runtime">
+const walkingActions = ['left', 'right', 'jump'];
+
+function tokenize(chars) {
+  const words = [];
+  let index = 0;
+  while (index < chars.length) {
+    if (/\s/u.test(chars[index])) {
+      index++;
+      continue;
+    }
+    const start = index;
+    while (index < chars.length && /\S/u.test(chars[index])) index++;
+    words.push({ start, end: index, text: chars.slice(start, index).join('') });
+  }
+  return words;
+}
+
+function markedWord(words, label, field) {
+  const matches = words.filter((word) => word.text === label);
+  if (matches.length !== 1) {
+    throw new RangeError(`${field} must match exactly one whitespace-delimited word`);
+  }
+  return matches[0];
+}
+
+function wrap(words, width) {
+  const rows = [[]];
+  const positions = [];
+  let row = rows[0];
+
+  function newRow() {
+    row = [];
+    rows.push(row);
+  }
+
+  function add(index) {
+    positions[index] = { x: row.length, y: rows.length - 1 };
+    row.push(index);
+  }
+
+  for (const [wordIndex, word] of words.entries()) {
+    if (wordIndex > 0) {
+      const separator = words[wordIndex - 1].end;
+      if (row.length + 1 + word.end - word.start <= width) {
+        add(separator);
+      } else {
+        newRow();
+        // An invisible separator retains its index and shares the next glyph's cell.
+        positions[separator] = { x: 0, y: rows.length - 1 };
+      }
+    }
+    for (let index = word.start; index < word.end; index++) {
+      if (row.length === width) newRow();
+      add(index);
+    }
+  }
+  return { rows, positions };
+}
+
+export function prepareLevel(level) {
+  const { text, startWord, goalWord, minWidth, maxWidth } = level;
+  if (typeof text !== 'string' || typeof startWord !== 'string' || typeof goalWord !== 'string') {
+    throw new TypeError('text, startWord and goalWord must be strings');
+  }
+  if (!Number.isSafeInteger(minWidth) || !Number.isSafeInteger(maxWidth) ||
+      minWidth < 1 || maxWidth < minWidth) {
+    throw new RangeError('Widths must be positive safe integers in ascending order');
+  }
+  const chars = Array.from(text);
+  const words = tokenize(chars);
+  const start = markedWord(words, startWord, 'startWord');
+  const goal = markedWord(words, goalWord, 'goalWord');
+  const layouts = Array.from(
+    { length: maxWidth - minWidth + 1 },
+    (_, offset) => wrap(words, minWidth + offset),
+  );
+  return { chars, minWidth, maxWidth, layouts, startIndex: start.start, goal };
+}
+
+export function layoutAt(puzzle, width) {
+  if (!Number.isSafeInteger(width) || width < puzzle.minWidth || width > puzzle.maxWidth) {
+    throw new RangeError('Width must be an integer within the level range');
+  }
+  return puzzle.layouts[width - puzzle.minWidth];
+}
+
+export function startState(puzzle, width = puzzle.minWidth) {
+  layoutAt(puzzle, width);
+  return { width, index: puzzle.startIndex };
+}
+
+export function isGoalCell(puzzle, index) {
+  return index >= puzzle.goal.start && index < puzzle.goal.end;
+}
+
+export function hasReachedGoal(puzzle, state) {
+  const layout = layoutAt(puzzle, state.width);
+  const { x, y } = layout.positions[state.index];
+  return isGoalCell(puzzle, layout.rows[y][x]);
+}
+
+function landingIndex(layout, index, action) {
+  const { rows, positions } = layout;
+  const { x, y } = positions[index];
+  if (action === 'jump') {
+    const upper = rows[y - 1];
+    if (!upper) return undefined;
+    const landingX = Math.min(x, upper.length - 1);
+    return x - landingX <= 3 ? upper[landingX] : undefined;
+  }
+
+  const nextX = x + (action === 'left' ? -1 : 1);
+  if (nextX < 0) return undefined;
+  for (let landingY = y; landingY < rows.length; landingY++) {
+    if (nextX < rows[landingY].length) return rows[landingY][nextX];
+  }
+  return undefined;
+}
+
+// All actions resolve to a standing cell in one step. Null means the move is blocked.
+export function move(puzzle, state, action, width = state.width) {
+  if (action === 'width') {
+    if (!Number.isSafeInteger(width) || width < puzzle.minWidth ||
+        width > puzzle.maxWidth || width === state.width) return null;
+    return { width, index: state.index };
+  }
+  if (!walkingActions.includes(action)) return null;
+  const index = landingIndex(layoutAt(puzzle, state.width), state.index, action);
+  return index === undefined ? null : { width: state.width, index };
+}
+
+export function reachableAtWidth(puzzle, width) {
+  const start = startState(puzzle, width);
+  const queue = [start];
+  const indices = new Set([start.index]);
+  let goalReachable = false;
+  for (const state of queue) {
+    if (hasReachedGoal(puzzle, state)) goalReachable = true;
+    for (const action of walkingActions) {
+      const next = move(puzzle, state, action);
+      if (next && !indices.has(next.index)) {
+        indices.add(next.index);
+        queue.push(next);
+      }
+    }
+  }
+  return { indices: [...indices].sort((a, b) => a - b), goalReachable };
+}
+
+export function solvePrepared(puzzle, start = startState(puzzle)) {
+  const { minWidth, maxWidth } = puzzle;
+  const first = { width: start.width, index: start.index, action: 'start' };
+  if (!layoutAt(puzzle, first.width).positions[first.index]) {
+    throw new RangeError('The start index must have a cell at the starting width');
+  }
+
+  const key = ({ width, index }) => (width - minWidth) * puzzle.chars.length + index;
+  const visited = new Set([key(first)]);
+  const resizedIndices = new Set();
+  let layer = [{ step: first, parent: null }];
+
+  for (let changes = 0; layer.length > 0; changes++) {
+    // Exhaust all zero-cost moves before taking any more width changes.
+    for (const node of layer) {
+      if (hasReachedGoal(puzzle, node.step)) {
+        const path = [];
+        for (let current = node; current; current = current.parent) path.push(current.step);
+        return { solvable: true, minWidthChanges: changes, path: path.reverse() };
+      }
+      for (const action of walkingActions) {
+        const next = move(puzzle, node.step, action);
+        if (!next || visited.has(key(next))) continue;
+        visited.add(key(next));
+        layer.push({ step: { ...next, action }, parent: node });
+      }
+    }
+
+    const nextLayer = [];
+    for (const node of layer) {
+      const { index } = node.step;
+      if (resizedIndices.has(index)) continue;
+      // One expansion reaches every width for this index at the lowest possible cost.
+      resizedIndices.add(index);
+      for (let width = minWidth; width <= maxWidth; width++) {
+        const next = { width, index };
+        if (visited.has(key(next))) continue;
+        visited.add(key(next));
+        nextLayer.push({ step: { ...next, action: 'width' }, parent: node });
+      }
+    }
+    layer = nextLayer;
+  }
+  return { solvable: false, minWidthChanges: null, path: [] };
+}
+
+export function solve(level, initialWidth = level.minWidth) {
+  const puzzle = prepareLevel(level);
+  return solvePrepared(puzzle, startState(puzzle, initialWidth));
+}
+
+export const levelsV2 = [
+  {
+    name: 'The ink trail',
+    text: 'Ink pools under a crease and runs down the page to Seal',
+    startWord: 'Ink',
+    goalWord: 'Seal',
+    minWidth: 6,
+    maxWidth: 10,
+  },
+  {
+    name: 'The torn corner',
+    text: 'At the Fold a scrap hangs over a torn corner and a loop of Thread',
+    startWord: 'Fold',
+    goalWord: 'Thread',
+    minWidth: 10,
+    maxWidth: 13,
+  },
+  {
+    name: 'The bookbinder',
+    text: 'The idle Press leaves a trail of type across the winding gutter and back to the Spine',
+    startWord: 'Press',
+    goalWord: 'Spine',
+    minWidth: 10,
+    maxWidth: 14,
+  },
+];
+
+const byId = (id) => document.getElementById(id);
+const appName = byId('app-name');
+if (appName) document.title = appName.textContent;
+
+const game = byId('game');
+const board = byId('board');
+const grid = byId('grid');
+const ruler = byId('ruler');
+const handle = byId('margin-handle');
+const slider = byId('width');
+const widthValue = byId('width-value');
+const platforms = byId('platforms');
+const status = byId('status');
+const demo = byId('rewrap');
+const solution = byId('solution');
+const restart = byId('restart');
+const actions = ['left', 'right', 'jump'];
+const arrowActions = new Map([['ArrowLeft', 'left'], ['ArrowRight', 'right'], ['ArrowUp', 'jump']]);
+const movementCue = 'Use the arrow buttons to walk and jump.';
+
+let levelIndex = 0;
+let puzzle;
+let state;
+let changes;
+let drag;
+let replaying = false;
+let completed = false;
+
+function node(tag, className, label = '') {
+  const element = document.createElement(tag);
+  if (className) element.setAttribute('class', className);
+  element.textContent = label;
+  return element;
+}
+
+function setText(id, text) {
+  const element = byId(id);
+  const label = String(text);
+  if (element && element.textContent !== label) element.textContent = label;
+}
+
+function glyph(index) {
+  const character = puzzle.chars[index];
+  return /\s/u.test(character) ? ' ' : character;
+}
+
+function draw(layout, player) {
+  const rows = layout.rows.map((row, y) => {
+    const platform = node('li', 'platform');
+    const number = node('span', 'row-number', String(y + 1).padStart(2, '0'));
+    const cells = row.map((index, x) => {
+      const active = x === player.x && y === player.y;
+      const classes = ['cell'];
+      if (isGoalCell(puzzle, index)) classes.push('goal-cell');
+      if (active) classes.push('player-cell');
+      const cell = node('span', classes.join(' '), glyph(index));
+      if (active) cell.replaceChildren(node('span', 'player-glyph', glyph(index)), node('span', 'walker'));
+      return cell;
+    });
+    platform.replaceChildren(number, ...cells);
+    return platform;
+  });
+  board.replaceChildren(...rows);
+}
+
+function drawRuler() {
+  if (!ruler) return;
+  const ticks = Array.from({ length: puzzle.maxWidth + 1 }, (_, column) => {
+    const major = column % 2 === 0;
+    const item = node('span', major ? 'tick major' : 'tick');
+    item.style.setProperty('--column', column);
+    if (major) item.append(node('span', '', String(column)));
+    return item;
+  });
+  ruler.replaceChildren(...ticks);
+}
+
+function rewrapTarget() {
+  return state.width < puzzle.maxWidth ? puzzle.maxWidth : puzzle.minWidth;
+}
+
+function render(message = '', refreshPlatforms = false) {
+  const layout = layoutAt(puzzle, state.width);
+  const player = layout.positions[state.index];
+  slider.value = String(state.width);
+  widthValue.value = String(state.width);
+  slider.setAttribute('aria-valuetext', `${state.width} characters`);
+  handle?.setAttribute('aria-valuenow', String(state.width));
+  handle?.setAttribute('aria-valuetext', `${state.width} characters`);
+  grid?.style.setProperty('--width', state.width);
+  setText('change-count', String(changes));
+  setText('rewrap-target', rewrapTarget());
+  let cue = changes > 0 ? movementCue : 'Rewrap the text to change the path.';
+  if (replaying) cue = 'Watch the solution replay.';
+  if (completed) cue = 'All levels cleared.';
+  setText('play-cue', cue);
+
+  draw(layout, player);
+  if (refreshPlatforms) {
+    platforms.replaceChildren(...layout.rows.map((row) => node('li', '', row.map(glyph).join(''))));
+  }
+  // Keep the live region quiet as the replay moves across individual letters.
+  if (!replaying || refreshPlatforms) {
+    const position = `Row ${player.y + 1}, column ${player.x + 1}, width ${state.width}.`;
+    const update = message ? `${message} ${position}` : position;
+    if (status.textContent !== update) status.textContent = update;
+    status.setAttribute('data-cleared', String(message.includes('cleared')));
+  }
+}
+
+function updateControls() {
+  const locked = replaying || completed;
+  slider.disabled = locked;
+  for (const id of [...actions, 'solution', 'rewrap', 'margin-handle']) {
+    byId(id)?.setAttribute('aria-disabled', String(locked));
+  }
+  restart.setAttribute('aria-disabled', String(replaying));
+  restart.textContent = completed ? 'Play again' : 'Restart level';
+}
+
+function loadLevel(index, message = '') {
+  levelIndex = index;
+  const level = levelsV2[levelIndex];
+  puzzle = prepareLevel(level);
+  state = startState(puzzle);
+  changes = 0;
+  drag = null;
+  completed = false;
+  setText('level', `Level ${levelIndex + 1} of ${levelsV2.length}`);
+  setText('level-name', level.name);
+  setText('goal', `Goal word ${level.goalWord}`);
+  setText('goal-word', level.goalWord);
+  setText('min-width', level.minWidth);
+  setText('max-width', level.maxWidth);
+  slider.min = String(level.minWidth);
+  slider.max = String(level.maxWidth);
+  handle?.setAttribute('aria-valuemin', slider.min);
+  handle?.setAttribute('aria-valuemax', slider.max);
+  grid?.style.setProperty('--columns', puzzle.maxWidth);
+  grid?.style.setProperty('--rows', Math.max(...puzzle.layouts.map(({ rows }) => rows.length)));
+  drawRuler();
+  updateControls();
+  render(message, true);
+}
+
+function advanceLevel() {
+  const message = `Level ${levelIndex + 1} cleared.`;
+  if (levelIndex + 1 < levelsV2.length) {
+    loadLevel(levelIndex + 1, `${message} Next goal ${levelsV2[levelIndex + 1].goalWord}.`);
+  } else {
+    completed = true;
+    drag = null;
+    const sliderHadFocus = document.activeElement === slider;
+    updateControls();
+    render(`${message} All levels cleared.`);
+    if (sliderHadFocus) restart.focus();
+  }
+}
+
+function step(action, width, replayMessage = '') {
+  if (completed || (replaying && !replayMessage)) return;
+  const next = move(puzzle, state, action, width);
+  if (!next) {
+    if (action !== 'width' && !replaying) render(action === 'jump' ? 'No landing above.' : 'No footing that way.');
+    return;
+  }
+  const previousWidth = state.width;
+  state = next;
+  if (action === 'width') changes++;
+  if (!replaying && hasReachedGoal(puzzle, state)) {
+    advanceLevel();
+    return;
+  }
+  let message = replayMessage;
+  if (!message && action === 'width') {
+    message = `Rewrapped from ${previousWidth} to ${state.width} characters.`;
+    if (changes === 1) message += ` ${movementCue}`;
+  }
+  render(message, action === 'width');
+}
+
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function showSolution() {
+  if (replaying || completed) return;
+  const start = startState(puzzle);
+  const result = solvePrepared(puzzle, start);
+  if (!result.solvable) {
+    render('No solution found from the level start.');
+    return;
+  }
+  const reduceMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  replaying = true;
+  drag = null;
+  updateControls();
+  state = start;
+  changes = 0;
+  const message = `Replaying from the start. Width changes needed: ${result.minWidthChanges}.`;
+  render(message, true);
+  for (const { action, width } of result.path.slice(1)) {
+    if (!reduceMotion || action === 'width') await pause(reduceMotion ? 650 : 185);
+    step(action, width, message);
+  }
+  await pause(480);
+  replaying = false;
+  advanceLevel();
+}
+
+for (const action of actions) byId(action).addEventListener('click', () => step(action));
+slider.addEventListener('input', () => step('width', Number(slider.value)));
+demo?.addEventListener('click', () => step('width', rewrapTarget()));
+solution.addEventListener('click', showSolution);
+restart.addEventListener('click', () => {
+  if (!replaying) loadLevel(completed ? 0 : levelIndex, completed ? 'New game.' : 'Level restarted.');
+});
+
+handle?.addEventListener('pointerdown', (event) => {
+  if (replaying || completed || drag || event.button !== 0) return;
+  handle.focus({ preventScroll: true });
+  handle.setPointerCapture(event.pointerId);
+  drag = {
+    id: event.pointerId,
+    startX: event.clientX,
+    width: state.width,
+    cell: ruler.getBoundingClientRect().width / puzzle.maxWidth,
+  };
+});
+
+handle?.addEventListener('pointermove', (event) => {
+  if (event.pointerId !== drag?.id) return;
+  const width = drag.width + Math.round((event.clientX - drag.startX) / drag.cell);
+  step('width', Math.max(puzzle.minWidth, Math.min(width, puzzle.maxWidth)));
+});
+
+handle?.addEventListener('lostpointercapture', (event) => {
+  if (event.pointerId === drag?.id) drag = null;
+});
+
+handle?.addEventListener('keydown', (event) => {
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  const widths = {
+    ArrowLeft: state.width - 1,
+    ArrowDown: state.width - 1,
+    ArrowRight: state.width + 1,
+    ArrowUp: state.width + 1,
+    Home: puzzle.minWidth,
+    End: puzzle.maxWidth,
+  };
+  if (!Object.hasOwn(widths, event.key)) return;
+  event.preventDefault();
+  step('width', widths[event.key]);
+});
+
+document.addEventListener('keydown', (event) => {
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (game && event.target !== document.body && !game.contains(event.target)) return;
+  if (event.key === '[' || event.key === ']') {
+    event.preventDefault();
+    step('width', state.width + (event.key === '[' ? -1 : 1));
+    return;
+  }
+  const action = arrowActions.get(event.key);
+  if (action && event.target !== slider && event.target !== handle) {
+    event.preventDefault();
+    step(action);
+  }
+});
+
+loadLevel(0);
+  </script>
+</body>
+</html>

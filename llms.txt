@@ -1,0 +1,32 @@
+# Line Break Leap
+
+Line Break Leap is a text platform puzzle. The paragraph is a character grid.
+Changing the column width wraps the words again and moves the platforms.
+The player stays with the same source character when the width changes.
+
+## Tool
+
+Use solve_line_break_leap to solve a level or check a draft paragraph. Start
+the local MCP stdio server with node mcp/server.mjs from the project root.
+It uses Node's built-ins and needs no installation. Send one JSON-RPC
+message per line. The tool description and schemas are in
+api/solve_line_break_leap.json.
+
+Pass a level with text, startWord, goalWord, minWidth and maxWidth. Start
+and goal labels must each identify exactly one case-sensitive token in the
+paragraph, including any punctuation. Set initialWidth to try a different
+starting width in the range. The default is minWidth.
+
+For example, this input solves the first demo level:
+
+{"level":{"text":"Ink pools under a crease and runs down the page to Seal","startWord":"Ink","goalWord":"Seal","minWidth":6,"maxWidth":10}}
+
+Read solvable first. If true, minWidthChanges counts resize actions only.
+The path begins with start and gives the width and source index after each
+left, right, jump or width action. Indices count Unicode code points from
+zero in the original paragraph. A width action can choose any allowed
+width in one action. If unsolvable, minWidthChanges is null and path is
+empty. Input errors are reported as MCP tool errors.
+
+The solver is also available as solve(level, initialWidth) in
+core/line-break-leap.mjs. Open index.html for the built-in playable demo.
